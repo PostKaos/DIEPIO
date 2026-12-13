@@ -1,4 +1,5 @@
 using System;
+using NUnit.Framework.Constraints;
 using Unity.VisualScripting;
 using UnityEngine;
 
@@ -14,24 +15,57 @@ public class PlayerController : MonoBehaviour
     
     public Rigidbody2D rb;
 
+    [Header("Camera")]
     private Vector2 _moveInput;
     private Camera _cam;
 
+
+    [Header("Shooting")] 
+    public ObjectPoolsController PoolsController;
+    public float SpawnRate = 0.5f;
+    public BulletData BulletData;
+    public Transform ShootPoint;
+    
+    private bool _canShoot = true;
+    private float _nextShotTime;
+    private Vector2 _bodyToMouseDirection;
+    
     private void Awake()
     {
         _cam = Camera.main;
+        _nextShotTime = 0;
     }
 
     private void Update()
     {
         MovementUpdate();
-        
+        RotationUpdate();
+        HandleShootingCooldown();
+    }
+
+    private void HandleShootingCooldown()
+    {
+        if (Input.GetMouseButton(0) && _nextShotTime <= Time.time)
+        {
+            _nextShotTime = Time.time + SpawnRate;
+            Shoot();
+        }
+    }
+
+    private void Shoot()
+    {
+        BasicBullet bullet = PoolsController.BasicBulletsPool.Borrow();
+        bullet.Spawn(ShootPoint.position, _bodyToMouseDirection);
+    }
+
+    private void RotationUpdate()
+    {
         Vector3 mouseWorld = _cam.ScreenToWorldPoint(Input.mousePosition);
         mouseWorld.z = transform.position.z;
         
-        Vector2 direction = mouseWorld - transform.position;
+        _bodyToMouseDirection = mouseWorld - transform.position;
         
-        float targetAngle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg - SpriteOffset;
+        float targetAngle = Mathf.Atan2(_bodyToMouseDirection.y, _bodyToMouseDirection.x) * Mathf.Rad2Deg - SpriteOffset;
 
         float currentAngle = transform.eulerAngles.z;
         float nextAngle = Mathf.MoveTowardsAngle(currentAngle, targetAngle, Time.deltaTime * TurnSpeed);
